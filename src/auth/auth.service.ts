@@ -194,8 +194,8 @@ export class AuthService {
      * JWT de restablecimiento para que el token quede de un solo uso: al cambiar
      * la contraseña, la huella deja de coincidir y el token viejo deja de servir.
      */
-    private huellaPassword(passwordHash: string): string {
-        return createHash('sha256').update(passwordHash).digest('hex').slice(0, 32);
+    private huellaPassword(passwordHash: string | null | undefined): string {
+        return createHash('sha256').update(passwordHash ?? '').digest('hex').slice(0, 32);
     }
 
     async forgotPassword(email: string) {

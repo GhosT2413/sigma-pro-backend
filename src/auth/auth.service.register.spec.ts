@@ -22,6 +22,7 @@ describe('AuthService - registro restringido y payload con taller', () => {
       usuariosService as unknown as UsuariosService,
       jwtService as any,
       {} as any,
+      { get: jest.fn((_k: string, def?: any) => def) } as any,
     );
   });
 

@@ -56,6 +56,7 @@ function construir(overrides?: {
     usuariosService as unknown as UsuariosService,
     jwtService as unknown as JwtService,
     emailService as unknown as EmailService,
+    { get: jest.fn((_k: string, def?: any) => def) } as any,
   );
 
   return { service, usuariosService, jwtService, emailService };
@@ -176,6 +177,7 @@ describe('AuthService - recuperación de contraseña por correo', () => {
         usuariosService as unknown as UsuariosService,
         {} as JwtService,
         {} as EmailService,
+        { get: jest.fn((_k: string, def?: any) => def) } as any,
       );
 
       const res = await service.changePassword(7, 'Actual1234', 'NuevaPassword123', 'NuevaPassword123');
@@ -202,6 +204,7 @@ describe('AuthService - recuperación de contraseña por correo', () => {
         usuariosService as unknown as UsuariosService,
         {} as JwtService,
         {} as EmailService,
+        { get: jest.fn((_k: string, def?: any) => def) } as any,
       );
 
       await expect(

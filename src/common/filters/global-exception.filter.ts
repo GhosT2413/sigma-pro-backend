@@ -33,7 +33,19 @@ export class GlobalExceptionFilter implements ExceptionFilter {
         message = exceptionResponse as string;
       }
     } else if (exception instanceof Error) {
-      message = exception.message;
+      const anyErr = exception as any;
+      if (anyErr?.code === 'P2025') {
+        status = HttpStatus.NOT_FOUND;
+        message = 'Recurso no encontrado';
+      } else if (anyErr?.code === 'P2002') {
+        status = HttpStatus.CONFLICT;
+        message = 'Conflicto: el registro ya existe';
+      } else if (anyErr?.code === 'P2003' || anyErr?.code === 'P2023' || exception.name === 'PrismaClientValidationError') {
+        status = HttpStatus.BAD_REQUEST;
+        message = 'Datos o identificador inválido';
+      } else {
+        message = 'Error interno del servidor';
+      }
       this.logger.error(`Unhandled error: ${exception.message}`, exception.stack);
     }
 

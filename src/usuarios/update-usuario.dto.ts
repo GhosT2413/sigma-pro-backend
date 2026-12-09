@@ -12,7 +12,7 @@ export class UpdateUsuarioDto {
 
     @IsOptional()
     @IsString()
-    @MinLength(4, { message: 'La contraseña debe tener al menos 4 caracteres' })
+    @MinLength(8, { message: 'La contraseña debe tener al menos 8 caracteres' })
     password_hash?: string;
 
     @IsOptional()

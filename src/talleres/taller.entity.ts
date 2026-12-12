@@ -9,6 +9,9 @@ export class Taller {
     @Column({ type: 'varchar', length: 200 })
     nombre: string;
 
+    @Column({ type: 'longtext', nullable: true })
+    logo_url: string;
+
     @Column({ type: 'varchar', length: 30, unique: true })
     rut_empresa: string;
 

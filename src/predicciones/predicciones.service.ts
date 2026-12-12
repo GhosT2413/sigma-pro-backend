@@ -6,9 +6,9 @@ import { AlertasService } from '../alertas/alertas.service';
 
 @Injectable()
 export class PrediccionesService {
-    private readonly apiUrl = 'https://api.mammouth.ai/v1/chat/completions';
-    private readonly apiKey = 'sk-ABEoBVMX9TKmKRX1NzpbhQ';
-    private readonly model = 'gpt-4.1';
+    private readonly geminiModel = 'gemini-3.6-flash';
+    private readonly geminiApiKey = process.env.GEMINI_API_KEY || '';
+    private readonly apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${this.geminiModel}:generateContent?key=${this.geminiApiKey}`;
 
     constructor(
         @InjectRepository(PrediccionIa)
@@ -59,28 +59,28 @@ Estructura obligatoria:
             const response = await fetch(this.apiUrl, {
                 method: 'POST',
                 headers: {
-                    'Authorization': `Bearer ${this.apiKey}`,
                     'Content-Type': 'application/json',
                 },
                 body: JSON.stringify({
-                    model: this.model,
-                    messages: [
+                    contents: [
                         {
-                            role: 'user',
-                            content: prompt,
+                            parts: [{ text: prompt }],
                         },
                     ],
-                    temperature: 0.2,
+                    generationConfig: {
+                        temperature: 0.2,
+                        responseMimeType: 'application/json',
+                    },
                 }),
             });
 
             if (!response.ok) {
                 const errorText = await response.text();
-                throw new InternalServerErrorException(`Error en API mammouth.ai: ${response.status} - ${errorText}`);
+                throw new InternalServerErrorException(`Error en API Gemini: ${response.status} - ${errorText}`);
             }
 
             const responseData = await response.json();
-            const respuestaTexto = responseData.choices?.[0]?.message?.content;
+            const respuestaTexto = responseData.candidates?.[0]?.content?.parts?.[0]?.text;
 
             if (!respuestaTexto) {
                 throw new InternalServerErrorException('No se recibió respuesta válida de la API.');

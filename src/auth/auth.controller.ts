@@ -76,4 +76,11 @@ export class AuthController {
             changePasswordDto.confirmPassword,
         );
     }
+
+    @Post('impersonate')
+    @HttpCode(HttpStatus.OK)
+    @ApiOperation({ summary: 'Iniciar sesión como usuario mediante token de impersonación' })
+    async impersonate(@Body() body: { token: string }) {
+        return this.authService.impersonateWithToken(body.token);
+    }
 }

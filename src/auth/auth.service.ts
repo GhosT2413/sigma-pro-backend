@@ -262,6 +262,40 @@ export class AuthService {
         return { message: 'Contraseña actualizada correctamente' };
     }
 
+    async impersonateWithToken(token: string) {
+        let payload: { sub: number; type: string; adminId?: number };
+        try {
+            payload = this.jwtService.verify(token);
+        } catch (error) {
+            throw new UnauthorizedException('Token de acceso inválido o expirado');
+        }
+
+        if (payload.type !== 'impersonate' || !payload.sub) {
+            throw new UnauthorizedException('Token de acceso inválido');
+        }
+
+        const usuario = await this.usuariosService.buscarPorId(payload.sub);
+        if (!usuario || !usuario.activo) {
+            throw new UnauthorizedException('Usuario no encontrado o inactivo');
+        }
+
+        this.logger.warn(`Impersonación: adminId=${payload.adminId ?? 'desconocido'} accedió como usuarioId=${usuario.id} (${usuario.email})`);
+
+        const authPayload = this.firmarPayload(usuario);
+        return {
+            access_token: this.jwtService.sign(authPayload),
+            usuario: {
+                id: usuario.id,
+                nombre_completo: usuario.nombre_completo,
+                email: usuario.email,
+                telefono: usuario.telefono,
+                foto_perfil_url: usuario.foto_perfil_url,
+                rut: usuario.rut,
+                role: usuario.role,
+            },
+        };
+    }
+
     async changePassword(userId: number, currentPassword: string, newPassword: string, confirmPassword: string) {
         if (newPassword !== confirmPassword) {
             throw new BadRequestException('Las contraseñas no coinciden');

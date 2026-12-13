@@ -1,4 +1,4 @@
-﻿import { Controller, Get, Post, Body, Patch, Param, Delete, HttpCode, HttpStatus, Request } from '@nestjs/common';
+import { Controller, Get, Post, Body, Patch, Param, Delete, HttpCode, HttpStatus, Request } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { ClientesService } from './clientes.service';
 import { CreateClienteDto } from './dto/create-cliente.dto';
@@ -14,7 +14,7 @@ export class ClientesController {
     constructor(private readonly clientesService: ClientesService) { }
 
     @Post()
-    @Roles('ADMINISTRADOR', 'CLIENTE')
+    @Roles('ADMINISTRADOR', 'CLIENTE', 'TALLER')
     @HttpCode(HttpStatus.CREATED)
     @ApiOperation({ summary: 'Crear cliente: admin cualquiera, CLIENTE siempre el suyo propio' })
     async crearCliente(@Body() dto: CreateClienteDto, @Request() req: any) {

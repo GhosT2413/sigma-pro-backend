@@ -4,6 +4,7 @@ import { BadRequestException } from '@nestjs/common';
 import { ClientesService } from './clientes.service';
 import { Cliente } from './cliente.entity';
 import { UsuariosService } from '../usuarios/usuarios.service';
+import { EmailService } from '../messaging/email.service';
 
 describe('ClientesService', () => {
   let service: ClientesService;
@@ -19,6 +20,7 @@ describe('ClientesService', () => {
         ClientesService,
         { provide: getRepositoryToken(Cliente), useValue: repo },
         { provide: UsuariosService, useValue: usuarios },
+        { provide: EmailService, useValue: { sendEmail: jest.fn().mockResolvedValue(undefined) } },
       ],
     }).compile();
 

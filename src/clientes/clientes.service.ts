@@ -1,3 +1,4 @@
+import { randomBytes } from 'crypto';
 import { Injectable, BadRequestException, NotFoundException, ForbiddenException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
@@ -6,6 +7,7 @@ import { CreateClienteDto } from './dto/create-cliente.dto';
 import { UpdateClienteDto } from './dto/update-cliente.dto';
 import { formatearRutBackend, limpiarRut } from './validators/rut.validator';
 import { UsuariosService } from '../usuarios/usuarios.service';
+import { EmailService } from '../messaging/email.service';
 
 /** Payload que deja passport-jwt en req.user (ver jwt.strategy.ts). */
 interface UsuarioJwt {
@@ -21,6 +23,7 @@ export class ClientesService {
         @InjectRepository(Cliente)
         private clientesRepository: Repository<Cliente>,
         private usuariosService: UsuariosService,
+        private emailService: EmailService,
     ) { }
 
     private formatearRutParaGuardar(rut?: string): string | undefined {
@@ -65,6 +68,44 @@ export class ClientesService {
         if (usuario?.tallerId && usuario.role !== 'ADMINISTRADOR' && usuario.role !== 'CLIENTE') {
             nuevoCliente.empresa_id = usuario.tallerId;
         }
+
+        // Si el Jefe de Taller crea un cliente con email y sin usuario asociado, creamos su cuenta y enviamos clave temporal
+        if (usuario?.role === 'TALLER' && dto.email && !nuevoCliente.usuario_id) {
+            const emailNorm = dto.email.trim().toLowerCase();
+            const usuarioExistente = await this.usuariosService.buscarPorEmail(emailNorm);
+            if (usuarioExistente) {
+                nuevoCliente.usuario_id = usuarioExistente.id;
+            } else {
+                const claveTemporal = randomBytes(4).toString('hex');
+                const nuevoUsuario = await this.usuariosService.crear({
+                    nombre_completo: dto.nombre_completo,
+                    email: emailNorm,
+                    telefono: dto.telefono,
+                    rut: rutFormateado,
+                    password: claveTemporal,
+                    role_id: 1,
+                    taller_id: usuario.tallerId ?? undefined,
+                });
+                nuevoCliente.usuario_id = nuevoUsuario.id;
+
+                try {
+                    await this.emailService.sendEmail({
+                        to: emailNorm,
+                        subject: 'Bienvenido a SIGMA Pro - Tu contraseña temporal',
+                        html: `
+                            <p>Hola <strong>${dto.nombre_completo}</strong>,</p>
+                            <p>Se ha creado tu cuenta de cliente en <strong>SIGMA Pro</strong>.</p>
+                            <p>Tu contraseña temporal para iniciar sesión es: <strong>${claveTemporal}</strong></p>
+                            <p><strong>Importante:</strong> recuerda cambiar tu contraseña una vez dentro de la aplicación (en la sección <em>Mi Perfil</em>).</p>
+                        `,
+                        text: `Hola ${dto.nombre_completo}, se ha creado tu cuenta en SIGMA Pro. Tu contraseña temporal es: ${claveTemporal}. Recuerda cambiar tu contraseña una vez dentro de la aplicación en Mi Perfil.`,
+                    });
+                } catch {
+                    // No bloquear la creación del cliente si falla el envío de correo
+                }
+            }
+        }
+
         const clienteGuardado = await this.clientesRepository.save(nuevoCliente);
         return { mensaje: 'El cliente fue creado exitosamente.', cliente: clienteGuardado };
     }

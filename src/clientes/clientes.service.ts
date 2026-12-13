@@ -77,6 +77,7 @@ export class ClientesService {
                 nuevoCliente.usuario_id = usuarioExistente.id;
             } else {
                 const claveTemporal = randomBytes(4).toString('hex');
+                console.log(`[CLIENTE NUEVO] Email: ${emailNorm} | Contraseña temporal: ${claveTemporal}`);
                 const nuevoUsuario = await this.usuariosService.crear({
                     nombre_completo: dto.nombre_completo,
                     email: emailNorm,

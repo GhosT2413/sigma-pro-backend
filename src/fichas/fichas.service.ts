@@ -5,8 +5,6 @@ import { FichaMantencion, EstadoFicha } from './ficha-mantencion.entity';
 import { CreateFichaDto } from './dto/create-ficha.dto';
 import { UpdateFichaDto } from './dto/update-ficha.dto';
 import { VehiculosService } from '../vehiculos/vehiculos.service';
-import { AlertasService } from '../alertas/alertas.service';
-import { EstadoAlerta } from '../alertas/alerta-mantencion.entity';
 import { UsuarioJwt } from '../common/decorators/current-user.decorator';
 
 @Injectable()
@@ -15,7 +13,6 @@ export class FichasService {
     @InjectRepository(FichaMantencion)
     private fichasRepository: Repository<FichaMantencion>,
     private vehiculosService: VehiculosService,
-    private alertasService: AlertasService,
   ) {}
 
   async listar(vehiculoId?: number, user?: UsuarioJwt): Promise<FichaMantencion[]> {
@@ -96,52 +93,13 @@ export class FichasService {
       );
     }
 
-    await this.notificarCambioEstado(fichaGuardada);
-
     return fichaGuardada;
   }
 
   async actualizar(id: number, dto: UpdateFichaDto): Promise<FichaMantencion> {
     const ficha = await this.obtenerPorId(id);
-    const estadoAnterior = ficha.estado;
     this.fichasRepository.merge(ficha, dto);
-    const fichaGuardada = await this.fichasRepository.save(ficha);
-
-    if (fichaGuardada.estado !== estadoAnterior) {
-      await this.notificarCambioEstado(fichaGuardada);
-    }
-
-    return fichaGuardada;
-  }
-
-  private async notificarCambioEstado(ficha: FichaMantencion): Promise<void> {
-    const mensajes: Partial<Record<EstadoFicha, { tipo: string; descripcion: string; estado: EstadoAlerta }>> = {
-      [EstadoFicha.EN_MANTENIMIENTO]: {
-        tipo: 'AMARILLO',
-        descripcion: 'Su vehículo se encuentra en mantenimiento.',
-        estado: EstadoAlerta.PENDIENTE,
-      },
-      [EstadoFicha.LISTO]: {
-        tipo: 'AMARILLO',
-        descripcion: 'Su vehículo está listo para ser retirado.',
-        estado: EstadoAlerta.ATENDIDA,
-      },
-      [EstadoFicha.CANCELADO]: {
-        tipo: 'ROJO',
-        descripcion: 'La mantención de su vehículo ha sido cancelada.',
-        estado: EstadoAlerta.CANCELADA,
-      },
-    };
-
-    const config = mensajes[ficha.estado];
-    if (!config) return;
-
-    await this.alertasService.crearAlerta({
-      vehiculo_id: ficha.vehiculo_id,
-      tipo: config.tipo,
-      descripcion: config.descripcion,
-      estado: config.estado,
-    });
+    return await this.fichasRepository.save(ficha);
   }
 
   async eliminar(id: number): Promise<{ mensaje: string }> {

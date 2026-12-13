@@ -102,10 +102,14 @@ export class ClientesService {
             if (!usuario.tallerId) {
                 return [];
             }
-            return await this.clientesRepository.find({
-                where: { empresa_id: usuario.tallerId },
-                order: { id: 'DESC' },
-            });
+            return await this.clientesRepository
+                .createQueryBuilder('c')
+                .leftJoin('usuarios', 'u', 'u.id = c.usuario_id')
+                .where('(c.empresa_id = :tallerId OR u.taller_id = :tallerId)', {
+                    tallerId: usuario.tallerId,
+                })
+                .orderBy('c.id', 'DESC')
+                .getMany();
         }
         return await this.clientesRepository.find({
             order: { id: 'DESC' },

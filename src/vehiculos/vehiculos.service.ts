@@ -19,13 +19,28 @@ export class VehiculosService {
     ) { }
 
     // Obtener todos los vehículos (con cliente anidado, como espera el frontend).
-    // Scoping: CLIENTE solo ve los suyos; el resto del personal ve todos.
+    // Scoping:
+    // - CLIENTE: solo ve los suyos.
+    // - ADMINISTRADOR: ve todos.
+    // - TALLER / MECANICO / MECANICO_INDEPENDIENTE / RECEPCIONISTA: solo ve los de su taller (tenant).
     async obtenerTodos(user?: UsuarioJwt): Promise<Vehiculo[]> {
         if (user?.role === 'CLIENTE') {
             return await this.vehiculosRepository
                 .createQueryBuilder('v')
                 .leftJoinAndSelect('v.cliente', 'cliente')
                 .where('cliente.usuario_id = :userId', { userId: user.userId })
+                .getMany();
+        }
+        if (user?.role && user.role !== 'ADMINISTRADOR') {
+            if (!user.tallerId) {
+                return [];
+            }
+            return await this.vehiculosRepository
+                .createQueryBuilder('v')
+                .leftJoinAndSelect('v.cliente', 'cliente')
+                .where('(v.empresa_id = :tallerId OR cliente.empresa_id = :tallerId)', {
+                    tallerId: user.tallerId,
+                })
                 .getMany();
         }
         return await this.vehiculosRepository.find({ relations: { cliente: true } });
@@ -43,10 +58,16 @@ export class VehiculosService {
         return vehiculo;
     }
 
-    /** CLIENTE solo puede tocar vehículos de su propio perfil de cliente. */
+    /** CLIENTE solo puede tocar vehículos de su propio perfil; personal de taller solo de su tenant. */
     private verificarPropiedad(vehiculo: Vehiculo, user?: UsuarioJwt): void {
         if (user?.role === 'CLIENTE' && Number(vehiculo.cliente?.usuario_id) !== Number(user.userId)) {
             throw new ForbiddenException('Este vehículo no te pertenece.');
+        }
+        if (user?.role && user.role !== 'ADMINISTRADOR' && user.role !== 'CLIENTE') {
+            const tallerVehiculo = vehiculo.empresa_id ?? vehiculo.cliente?.empresa_id;
+            if (!user.tallerId || Number(tallerVehiculo) !== Number(user.tallerId)) {
+                throw new ForbiddenException('Este vehículo no pertenece a tu taller.');
+            }
         }
     }
 
@@ -90,6 +111,16 @@ export class VehiculosService {
             throw new BadRequestException('El cliente especificado no existe.');
         }
 
+        if (
+            user?.role &&
+            user.role !== 'ADMINISTRADOR' &&
+            user.role !== 'CLIENTE' &&
+            clienteExiste.empresa_id &&
+            Number(clienteExiste.empresa_id) !== Number(user.tallerId)
+        ) {
+            throw new ForbiddenException('El cliente especificado no pertenece a tu taller.');
+        }
+
         // 2. Validar que la patente sea única (Regla de negocio RF-03)
         const vehiculoExistente = await this.vehiculosRepository.findOne({
             where: { patente: patenteFormateada }
@@ -105,9 +136,11 @@ export class VehiculosService {
 
         // 3. Crear el objeto con los datos del DTO
         const { vencimiento_revision_tecnica, vencimiento_soap, vencimiento_permiso_circulacion, ...restoDto } = createVehiculoDto;
+        const empresaId = clienteExiste.empresa_id ?? user?.tallerId ?? undefined;
         const nuevoVehiculo = this.vehiculosRepository.create({
             ...restoDto,
             patente: patenteFormateada,
+            empresa_id: empresaId,
             cliente: { id: createVehiculoDto.cliente_id },
             vencimiento_revision_tecnica: this.aFecha(vencimiento_revision_tecnica),
             vencimiento_soap: this.aFecha(vencimiento_soap),

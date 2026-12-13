@@ -12,6 +12,7 @@ interface UsuarioJwt {
     userId?: number;
     email?: string;
     role?: string;
+    tallerId?: number | null;
 }
 
 @Injectable()
@@ -61,6 +62,9 @@ export class ClientesService {
             rut: rutFormateado,
         });
         if (usuarioId) nuevoCliente.usuario_id = usuarioId;
+        if (usuario?.tallerId && usuario.role !== 'ADMINISTRADOR' && usuario.role !== 'CLIENTE') {
+            nuevoCliente.empresa_id = usuario.tallerId;
+        }
         const clienteGuardado = await this.clientesRepository.save(nuevoCliente);
         return { mensaje: 'El cliente fue creado exitosamente.', cliente: clienteGuardado };
     }
@@ -86,11 +90,20 @@ export class ClientesService {
         return false;
     }
 
-    /** Scoping: CLIENTE solo ve su propio registro de cliente. */
+    /** Scoping: CLIENTE solo ve su propio registro; personal de taller solo los de su tenant. */
     async obtenerTodos(usuario?: UsuarioJwt): Promise<Cliente[]> {
         if (usuario?.role === 'CLIENTE' && usuario?.userId) {
             return await this.clientesRepository.find({
                 where: { usuario_id: usuario.userId },
+                order: { id: 'DESC' },
+            });
+        }
+        if (usuario?.role && usuario.role !== 'ADMINISTRADOR') {
+            if (!usuario.tallerId) {
+                return [];
+            }
+            return await this.clientesRepository.find({
+                where: { empresa_id: usuario.tallerId },
                 order: { id: 'DESC' },
             });
         }
@@ -109,6 +122,14 @@ export class ClientesService {
             Number(cliente.usuario_id) !== Number(usuario.userId)
         ) {
             throw new ForbiddenException('Este cliente no te pertenece.');
+        }
+        if (
+            usuario?.role &&
+            usuario.role !== 'ADMINISTRADOR' &&
+            usuario.role !== 'CLIENTE' &&
+            (!usuario.tallerId || Number(cliente.empresa_id) !== Number(usuario.tallerId))
+        ) {
+            throw new ForbiddenException('Este cliente no pertenece a tu taller.');
         }
         return cliente;
     }

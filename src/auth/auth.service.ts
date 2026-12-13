@@ -185,6 +185,8 @@ export class AuthService {
             foto_perfil_url: usuario.foto_perfil_url,
             rut: usuario.rut,
             role: usuario.role,
+            taller_id: usuario.taller_id ?? null,
+            taller: usuario.taller ? { id: usuario.taller.id, nombre: usuario.taller.nombre } : null,
         };
     }
 
